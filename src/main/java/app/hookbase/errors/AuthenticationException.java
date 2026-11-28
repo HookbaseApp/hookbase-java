@@ -7,4 +7,9 @@ public final class AuthenticationException extends HookbaseApiException {
     public AuthenticationException(String message, String requestId, Map<String, Object> details) {
         super(message, 401, "authentication_error", requestId, details);
     }
+
+    /** With the parsed error response body; see {@link #body()}. */
+    public AuthenticationException(String message, String requestId, Map<String, Object> details, Map<String, Object> body) {
+        super(message, 401, "authentication_error", requestId, details, body);
+    }
 }

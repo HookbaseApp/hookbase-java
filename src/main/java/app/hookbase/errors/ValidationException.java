@@ -17,6 +17,18 @@ public final class ValidationException extends HookbaseApiException {
         this.fieldErrors = fieldErrors == null ? Map.of() : fieldErrors;
     }
 
+    /** With the parsed error response body; see {@link #body()}. */
+    public ValidationException(
+            String message,
+            int status,
+            String requestId,
+            Map<String, Object> details,
+            Map<String, List<String>> fieldErrors,
+            Map<String, Object> body) {
+        super(message, status, "validation_error", requestId, details, body);
+        this.fieldErrors = fieldErrors == null ? Map.of() : fieldErrors;
+    }
+
     /** Per-field messages, keyed by field name; empty when the API sent none. */
     public Map<String, List<String>> fieldErrors() {
         return fieldErrors;

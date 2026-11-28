@@ -98,6 +98,71 @@ class HttpTransportPolicyTest {
         assertThat(sleeps).isEmpty();
     }
 
+    // ---- sent at most once (ambiguousRetries = false) -------------------------------------------
+
+    @Test
+    void sendOnceThrowsA5xxAtOnceForEveryMethod() {
+        server.otherwise(503, "{\"error\":\"unavailable\"}");
+        for (String method : List.of("GET", "PUT", "PATCH", "DELETE")) {
+            int before = server.requests().size();
+            assertThatThrownBy(() -> transport(3).request(method, "/api/x", null, method.equals("GET") ? null : Map.of(), null, false))
+                    .isInstanceOf(HookbaseApiException.class);
+            assertThat(server.requests().size() - before).as(method).isEqualTo(1);
+        }
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
+    void sendOnceStillWaitsOutA429() {
+        server.enqueue(429, "{}", Map.of("Retry-After", "1")).enqueue(200, "{\"ok\":true}");
+        assertThat(transport(3).request("PUT", "/api/x", null, Map.of(), null, false).get("ok").asBoolean()).isTrue();
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
+    }
+
+    @Test
+    void sendOnceThrowsATimeoutAtOnce() throws IOException {
+        try (ServerSocket silent = new ServerSocket(0)) {
+            HttpTransport t = transport("http://127.0.0.1:" + silent.getLocalPort(), 3, Duration.ofMillis(200), false);
+            assertThatThrownBy(() -> t.request("PUT", "/api/x", null, Map.of(), null, false)).isInstanceOf(HookbaseTimeoutException.class);
+            assertThat(sleeps).isEmpty();
+        }
+    }
+
+    @Test
+    void sendOnceThrowsADroppedConnectionAtOnce() throws Exception {
+        ServerSocket hangUp = new ServerSocket(0);
+        try {
+            Thread acceptor = Thread.ofVirtual().start(() -> {
+                while (!hangUp.isClosed()) {
+                    try (Socket s = hangUp.accept()) {
+                        s.getInputStream().read(); // let the request start, then hang up without answering
+                    } catch (IOException e) {
+                        return;
+                    }
+                }
+            });
+            String url = "http://127.0.0.1:" + hangUp.getLocalPort();
+            assertThatThrownBy(() -> transport(url, 2, Duration.ofSeconds(5), false).request("PUT", "/api/x", null, Map.of(), null, false))
+                    .isInstanceOf(HookbaseNetworkException.class);
+            assertThat(sleeps).isEmpty();
+            hangUp.close();
+            acceptor.join(2000);
+        } finally {
+            hangUp.close();
+        }
+    }
+
+    @Test
+    void sendOnceStillRetriesAConnectionThatWasNeverMade() throws IOException {
+        int closedPort;
+        try (ServerSocket s = new ServerSocket(0)) {
+            closedPort = s.getLocalPort();
+        }
+        HttpTransport t = transport("http://127.0.0.1:" + closedPort, 2, Duration.ofSeconds(5), false);
+        assertThatThrownBy(() -> t.request("PUT", "/api/x", null, Map.of(), null, false)).isInstanceOf(HookbaseNetworkException.class);
+        assertThat(sleeps).hasSize(2);
+    }
+
     // ---- 429 ------------------------------------------------------------------------------------
 
     @Test

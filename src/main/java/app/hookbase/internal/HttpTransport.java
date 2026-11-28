@@ -12,6 +12,7 @@ import app.hookbase.errors.HookbaseTimeoutException;
 import app.hookbase.errors.NotFoundException;
 import app.hookbase.errors.RateLimitException;
 import app.hookbase.errors.ValidationException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import java.io.IOException;
@@ -56,6 +57,8 @@ import java.util.regex.Pattern;
  *       been carried out, and repeating it can create the thing twice (or rotate a secret twice).
  *       A POST is retried only when the API deduplicates it, which is sending an event with an
  *       {@code Idempotency-Key}. Setting {@link RequestOptions#retries()} does not change this.
+ *       Nor is any call the SDK sends at most once (connecting a source to its provider, or
+ *       replacing the connection's key), whatever its method.
  *   <li>A connection that was never established (refused, DNS failure, connect timeout) is always
  *       retried, POST included: the request never reached the server.
  *   <li>Every other status is the API's answer and is thrown straight away.
@@ -74,6 +77,7 @@ public final class HttpTransport implements ApiClient {
     private static final List<String> IDEMPOTENT_POST_PATHS = List.of("/api/send-event", "/v1/events");
     private static final Pattern JSON_CONTENT_TYPE = Pattern.compile("[/+]json\\b", Pattern.CASE_INSENSITIVE);
     private static final System.Logger LOG = System.getLogger("app.hookbase");
+    private static final TypeReference<LinkedHashMap<String, Object>> MAP = new TypeReference<>() {};
 
     /** Waits between attempts. Replaced in tests so retries don't sleep. */
     @FunctionalInterface
@@ -130,11 +134,26 @@ public final class HttpTransport implements ApiClient {
      */
     @Override
     public JsonNode request(String method, String path, Map<String, ?> query, Object body, RequestOptions options) {
+        return request(method, path, query, body, options, true);
+    }
+
+    /**
+     * {@link #request(String, String, Map, Object, RequestOptions)}, optionally sent at most once
+     * whatever the method. Internal: the SDK's resources use it for calls the API must not see
+     * twice (connecting a source to its provider registers a webhook there).
+     *
+     * @param ambiguousRetries {@code false} throws a timeout, a dropped connection or a 5xx straight
+     *     away, for every method: the request may have been carried out. A 429 with a short
+     *     {@code Retry-After} and a connection that was never made are still retried, as the
+     *     request did not run.
+     */
+    public JsonNode request(
+            String method, String path, Map<String, ?> query, Object body, RequestOptions options, boolean ambiguousRetries) {
         RequestOptions opts = options == null ? RequestOptions.NONE : options;
         String upper = method.toUpperCase(Locale.ROOT);
         String idempotencyKey = opts.idempotencyKey();
-        boolean retryAmbiguousFailures = !upper.equals("POST")
-                || (idempotencyKey != null && !idempotencyKey.isEmpty() && IDEMPOTENT_POST_PATHS.contains(path));
+        boolean retryAmbiguousFailures = ambiguousRetries && (!upper.equals("POST")
+                || (idempotencyKey != null && !idempotencyKey.isEmpty() && IDEMPOTENT_POST_PATHS.contains(path)));
         int retries = opts.retries() != null ? opts.retries() : maxRetries;
         Duration requestTimeout = opts.timeout() != null ? opts.timeout() : timeout;
 
@@ -259,7 +278,9 @@ public final class HttpTransport implements ApiClient {
     /**
      * Map an error response to its exception. Hookbase sends {@code {"error": "<string>", "code",
      * "details": {"fieldErrors": {...}}}}; {@code error} is a plain string on almost every route, but
-     * the nested {@code {"error": {"message", "code", "details"}}} shape is accepted too.
+     * the nested {@code {"error": {"message", "code", "details"}}} shape is accepted too. The whole
+     * body rides along ({@link HookbaseApiException#body()}), for {@code code}, {@code reason} and
+     * {@code retryAfter} on statuses whose exception has a fixed code.
      */
     static HookbaseApiException errorFor(int status, String text, String requestId, String retryAfterHeader) {
         JsonNode body = null;
@@ -271,35 +292,36 @@ public final class HttpTransport implements ApiClient {
         if (body != null && !body.isObject()) body = null;
 
         Map<String, Object> details = details(body);
+        Map<String, Object> raw = body == null ? null : Json.MAPPER.convertValue(body, MAP);
         String message;
         switch (status) {
             case 401 -> {
                 message = message(body, "Authentication failed");
-                return new AuthenticationException(message, requestId, details);
+                return new AuthenticationException(message, requestId, details, raw);
             }
             case 403 -> {
                 message = message(body, "Access forbidden");
-                return new ForbiddenException(message, requestId, details);
+                return new ForbiddenException(message, requestId, details, raw);
             }
             case 404 -> {
                 message = message(body, "Resource not found");
-                return new NotFoundException(message, requestId, details);
+                return new NotFoundException(message, requestId, details, raw);
             }
             case 409 -> {
                 message = message(body, "Conflict");
-                return new ConflictException(message, requestId, details);
+                return new ConflictException(message, requestId, details, raw);
             }
             case 400, 422 -> {
                 message = message(body, "Validation failed");
-                return new ValidationException(message, status, requestId, details, fieldErrors(details));
+                return new ValidationException(message, status, requestId, details, fieldErrors(details), raw);
             }
             case 429 -> {
                 message = message(body, "Rate limit exceeded");
-                return new RateLimitException(message, parseRetryAfter(retryAfterHeader), requestId, details);
+                return new RateLimitException(message, parseRetryAfter(retryAfterHeader), requestId, details, raw);
             }
             default -> {
                 message = message(body, "API error: " + status);
-                return new HookbaseApiException(message, status, code(body, "unknown_error"), requestId, details);
+                return new HookbaseApiException(message, status, code(body, "unknown_error"), requestId, details, raw);
             }
         }
     }

@@ -38,6 +38,9 @@ class ParamsWireNamesTest {
                 of(UpdateSourceParams.class, "allowedMethods dedupCustomHeader dedupEnabled dedupStrategy dedupWindowHours description encryptFields ipAllowlist ipDenylist ipFilterMode isActive maskFields name provider rateLimitPerMinute rejectInvalidSignatures signingSecret transientMode verifyToken"),
                 // search/provider/isActive are deprecated: sent, but the API's list reads only page and pageSize.
                 of(ListSourcesParams.class, "isActive page pageSize provider search"),
+                of(ConnectSourceParams.class, "credential events githubOrganization githubRepository provider"),
+                of(UpdateSourceConnectionParams.class, "credential reconcileEnabled"),
+                of(ListRecoveryItemsParams.class, "limit status"),
                 of(CreateDestinationParams.class, "authConfig authType batchSize batchWindowSeconds config fieldMapping headers method name slug throttle timeoutMs type url useStaticIp"),
                 of(UpdateDestinationParams.class, "authConfig authType batchSize batchWindowSeconds config fieldMapping headers isActive method name throttle timeoutMs url useStaticIp"),
                 of(RotateDestinationSecretParams.class, "gracePeriodSeconds"),

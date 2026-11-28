@@ -4,14 +4,22 @@ import app.hookbase.ApiClient;
 import app.hookbase.Page;
 import app.hookbase.Pager;
 import app.hookbase.RequestOptions;
+import app.hookbase.internal.HttpTransport;
 import app.hookbase.models.BulkDeleteResult;
+import app.hookbase.models.ConnectSourceResult;
+import app.hookbase.models.DisconnectSourceResult;
 import app.hookbase.models.ImportResult;
 import app.hookbase.models.PendingVerification;
+import app.hookbase.models.RecoveryItem;
 import app.hookbase.models.Source;
+import app.hookbase.models.SourceConnection;
 import app.hookbase.models.SourceWithSecret;
+import app.hookbase.params.ConnectSourceParams;
 import app.hookbase.params.CreateSourceParams;
 import app.hookbase.params.ImportParams;
+import app.hookbase.params.ListRecoveryItemsParams;
 import app.hookbase.params.ListSourcesParams;
+import app.hookbase.params.UpdateSourceConnectionParams;
 import app.hookbase.params.UpdateSourceParams;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.LinkedHashMap;
@@ -170,6 +178,130 @@ public final class SourcesResource extends BaseResource {
 
     public void adoptPendingVerification(String id) {
         adoptPendingVerification(id, null);
+    }
+
+    // ---- connected sources -------------------------------------------------------------------
+
+    /**
+     * The source's connection to its provider (Stripe, GitHub or Paddle): the webhook Hookbase
+     * registered with the stored API key, and the state of recovery. {@code null} when the source
+     * is not connected. The key itself is never returned.
+     */
+    public SourceConnection getConnection(String id, RequestOptions options) {
+        JsonNode node = get(PATH + "/" + seg(id) + "/connection", null, options);
+        return node == null ? null : as(node.get("connection"), SourceConnection.class);
+    }
+
+    public SourceConnection getConnection(String id) {
+        return getConnection(id, null);
+    }
+
+    /**
+     * Connect the source to its provider with a least-privilege API key. Hookbase registers a
+     * webhook at the source's ingest URL, takes its signing secret from the provider (for GitHub it
+     * generates one), and sets the source up to verify it: provider set,
+     * {@code rejectInvalidSignatures} on, duplicate detection on. Recovery starts on (it runs on Pro
+     * and Business plans). Admin or owner only; 10 attempts an hour per organization, shared with
+     * key updates.
+     *
+     * <p>Sent at most once: a timeout, a dropped connection or a 5xx is thrown, not retried, since
+     * the webhook may have been registered and a second attempt would spend the hourly limit. A
+     * 503 whose {@link app.hookbase.errors.HookbaseApiException#errorCode() errorCode()} is
+     * {@code CONNECT_OUTCOME_UNKNOWN} means the outcome is unknown: {@link #getConnection} the
+     * source before connecting again. A 429 with a short {@code Retry-After} is still retried.
+     *
+     * <p>While connected, a source update that changes the signing secret, the provider or the
+     * verification settings is a 409 ({@code SOURCE_CONNECTED}), and so are {@link #rotateSecret}
+     * and {@link #adoptPendingVerification}.
+     *
+     * @throws app.hookbase.errors.ValidationException 400 {@code INVALID_CREDENTIAL} (a key of the
+     *     wrong shape or kind), or 422 when the provider refused ({@code PROVIDER_CREDENTIAL_INVALID},
+     *     {@code PROVIDER_PERMISSION_DENIED}, {@code PROVIDER_NOT_FOUND}, {@code PROVIDER_REJECTED})
+     * @throws app.hookbase.errors.ConflictException 409 {@code CONNECTION_CONFLICT}: already
+     *     connected, or a connect is in progress
+     */
+    public ConnectSourceResult connect(String id, ConnectSourceParams params, RequestOptions options) {
+        return as(sendOnce("PUT", PATH + "/" + seg(id) + "/connection", body(params), options), ConnectSourceResult.class);
+    }
+
+    public ConnectSourceResult connect(String id, ConnectSourceParams params) {
+        return connect(id, params, null);
+    }
+
+    /**
+     * Replace the connection's API key, turn recovery on or off, or both. A new key must belong to
+     * the same provider account and environment. A request that carries a {@code credential} is
+     * sent at most once, as {@link #connect} is (it shares connect's hourly limit); one that only
+     * sets {@code reconcileEnabled} is retried as usual.
+     */
+    public SourceConnection updateConnection(String id, UpdateSourceConnectionParams params, RequestOptions options) {
+        String path = PATH + "/" + seg(id) + "/connection";
+        Map<String, Object> body = body(params);
+        JsonNode node = body.containsKey("credential") ? sendOnce("PATCH", path, body, options) : patch(path, body, options);
+        return unwrap(node, "connection", SourceConnection.class);
+    }
+
+    public SourceConnection updateConnection(String id, UpdateSourceConnectionParams params) {
+        return updateConnection(id, params, null);
+    }
+
+    /**
+     * Disconnect the source from its provider: Hookbase deletes the webhook it registered and the
+     * stored key, and recovery stops. The source keeps its current settings, signing secret
+     * included. A provider failure does not fail the call; the result says what became of the
+     * webhook. 404 when the source is not connected.
+     */
+    public DisconnectSourceResult disconnect(String id, RequestOptions options) {
+        return as(delete(PATH + "/" + seg(id) + "/connection", null, options), DisconnectSourceResult.class);
+    }
+
+    public DisconnectSourceResult disconnect(String id) {
+        return disconnect(id, null);
+    }
+
+    /**
+     * Recover missed events now instead of at the next scheduled run. The run starts within a
+     * minute; read {@link #getConnection} for its result ({@code lastRun}). Pro and Business plans.
+     *
+     * @return {@code true}: the run was queued
+     * @throws app.hookbase.errors.ConflictException 409 {@code RECONCILE_REFUSED}, with a
+     *     {@link app.hookbase.errors.HookbaseApiException#reason() reason()}: {@code pending},
+     *     {@code credential_invalid}, {@code disabled}, {@code running} or {@code too_soon} (a run
+     *     finished in the last 5 minutes)
+     */
+    public boolean runRecovery(String id, RequestOptions options) {
+        JsonNode node = post(PATH + "/" + seg(id) + "/connection/reconcile", null, options);
+        return node != null && node.path("queued").asBoolean(false);
+    }
+
+    public boolean runRecovery(String id) {
+        return runRecovery(id, null);
+    }
+
+    /**
+     * The recovery ledger: the events recovery found missing for this source, and what became of
+     * each, newest first. Empty when the source is not connected.
+     */
+    public List<RecoveryItem> listRecoveryItems(String id, ListRecoveryItemsParams params, RequestOptions options) {
+        return list(get(PATH + "/" + seg(id) + "/connection/items", query(params), options), "items", RecoveryItem.class);
+    }
+
+    public List<RecoveryItem> listRecoveryItems(String id, ListRecoveryItemsParams params) {
+        return listRecoveryItems(id, params, null);
+    }
+
+    public List<RecoveryItem> listRecoveryItems(String id) {
+        return listRecoveryItems(id, null, null);
+    }
+
+    /**
+     * A request sent at most once: no retry after a timeout, a dropped connection or a 5xx, which
+     * may have reached the API. A test stub {@link ApiClient} gets the request as any other.
+     */
+    private JsonNode sendOnce(String method, String path, Object body, RequestOptions options) {
+        return http instanceof HttpTransport transport
+                ? transport.request(method, path, null, body, options, false)
+                : http.request(method, path, null, body, options);
     }
 
     /** Export sources as JSON: the given ids, or every source when {@code ids} is null or empty. */

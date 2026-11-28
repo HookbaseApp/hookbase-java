@@ -10,7 +10,7 @@ Gradle (Kotlin DSL):
 
 ```kotlin
 dependencies {
-    implementation("app.hookbase:hookbase-java:1.2.0")
+    implementation("app.hookbase:hookbase-java:1.3.0")
 }
 ```
 
@@ -20,7 +20,7 @@ Maven:
 <dependency>
   <groupId>app.hookbase</groupId>
   <artifactId>hookbase-java</artifactId>
-  <version>1.2.0</version>
+  <version>1.3.0</version>
 </dependency>
 ```
 
@@ -43,7 +43,7 @@ hookbase.messages().send("app_123", new SendMessageParams()
 
 ## Features
 
-- **Full API Coverage**: outbound (applications, endpoints, event types, subscriptions, messages, portal tokens, DLQ), inbound (sources, destinations, routes, events, deliveries, transforms, filters, schemas, provider catalog) and admin (analytics, API keys, tunnels, cron jobs)
+- **Full API Coverage**: outbound (applications, endpoints, event types, subscriptions, messages, portal tokens, DLQ), inbound (sources and their provider connections, destinations, routes, events, deliveries, transforms, filters, schemas, provider catalog) and admin (analytics, API keys, tunnels, cron jobs)
 - **Webhook Verification**: verify incoming webhook signatures (Standard Webhooks)
 - **Automatic Retries**: exponential backoff, without ever repeating a write that may have gone through
 - **Pagination Helpers**: every paginated list has a lazy `listAll` you can iterate or `stream()`
@@ -271,6 +271,50 @@ Page<Event> events = hookbase.events().list(new ListEventsParams().sourceId("str
 The list fields of a source (`ipAllowlist`, `ipDenylist`, `encryptFields`, `maskFields`,
 `allowedMethods`) are JSON arrays on the wire and bind as `List<String>`, one entry per item.
 
+### Connected sources (inbound)
+
+Connect a Stripe, GitHub or Paddle source to its provider with a least-privilege API key. Hookbase
+registers the webhook at the provider, takes its signing secret, and sets the source up to verify
+it. Recovery (Pro and Business plans) then asks the provider for events it failed to deliver and
+gets them to the source.
+
+```java
+ConnectSourceResult connected = hookbase.sources().connect("stripe", new ConnectSourceParams()
+        .provider("stripe")
+        .credential(System.getenv("STRIPE_RESTRICTED_KEY")) // rk_live_... / rk_test_...
+        .events(List.of("invoice.paid", "checkout.session.completed"))); // default: every event
+connected.warnings().forEach(System.out::println); // e.g. another webhook already delivers here
+
+// GitHub: a fine-grained token, and the repository (or githubOrganization)
+hookbase.sources().connect("github", new ConnectSourceParams()
+        .provider("github").credential(githubPat).githubRepository("acme/api"));
+
+SourceConnection c = hookbase.sources().getConnection("stripe"); // null when not connected
+System.out.println(c.status() + " " + c.credentialHint() + ", recovered " + c.recoveredTotal());
+
+// Replace the key, or turn recovery on or off
+hookbase.sources().updateConnection("stripe", new UpdateSourceConnectionParams().credential(newKey));
+hookbase.sources().updateConnection("stripe", new UpdateSourceConnectionParams().reconcileEnabled(false));
+
+// Recover now instead of at the next run, and read the recovery ledger
+hookbase.sources().runRecovery("stripe");
+List<RecoveryItem> gaveUp = hookbase.sources().listRecoveryItems("stripe",
+        new ListRecoveryItemsParams().status("gave_up").limit(20));
+
+DisconnectSourceResult result = hookbase.sources().disconnect("stripe");
+if (!result.remoteRemoved()) System.out.println(result.message()); // e.g. delete it at the provider
+```
+
+A source shows a summary of its connection (`source.connection()`: provider, status, environment,
+reconcileEnabled), and an event that recovery delivered says how (`eventDetail.recovery()`).
+
+`connect()`, and `updateConnection()` with a `credential`, are sent at most once: after a timeout, a
+dropped connection or a 5xx they throw instead of retrying, since the provider may already have the
+webhook and connect attempts are limited to 10 an hour per organization. On a 503 whose `errorCode()` is
+`CONNECT_OUTCOME_UNKNOWN`, call `getConnection()` before connecting again. The key is never
+returned by the API, and the params print only the names of the fields set, so logging them, or
+turning on `debug`, never writes it.
+
 ### Destinations and deliveries (inbound)
 
 ```java
@@ -399,7 +443,7 @@ can be exhaustive:
 import app.hookbase.errors.*;
 
 // HookbaseException                  base class
-//   HookbaseApiException             any error response: status(), code(), details()
+//   HookbaseApiException             any error response: status(), code(), errorCode(), details()
 //     AuthenticationException        401
 //     ForbiddenException             403
 //     NotFoundException              404
@@ -423,6 +467,11 @@ try {
 }
 ```
 
+`code()` is the subclass's fixed code (`conflict`, `validation_error` ...) for the statuses with a
+subclass. `errorCode()` is the `code` the API's response body carried, for any status
+(`PROVIDER_CREDENTIAL_INVALID`, `CONNECT_OUTCOME_UNKNOWN` ...), or `null`; `reason()` is its
+`reason` (a refused recovery run: `too_soon`, `running` ...), and `body()` the whole parsed body.
+
 ### Retries
 
 Failed requests are retried up to `maxRetries` times (default 3):
@@ -433,7 +482,9 @@ Failed requests are retried up to `maxRetries` times (default 3):
 - **500, 502, 503, 504, timeouts and dropped connections** are retried with exponential backoff
   (1 s, 2 s, 4 s ... up to 10 s, plus jitter), for every method except POST. A POST may already
   have been carried out, so it is retried only when sending an event (the API deduplicates on its
-  idempotency key). Setting `RequestOptions.retries` does not change this.
+  idempotency key). Setting `RequestOptions.retries` does not change this. Connecting a source
+  (`sources().connect()`) and replacing its key (`updateConnection()` with a `credential`) are not
+  retried after these either, whatever their method.
 - **A connection that was never made** (refused, DNS failure) is always retried.
 - Every other error is thrown straight away.
 
@@ -467,6 +518,13 @@ SDK models them. Timestamps are ISO-8601 strings (`Instant.parse(app.createdAt()
 free-form JSON such as payloads and metadata is a Jackson `JsonNode`. Records that carry
 credentials (`ApiKeyWithSecret`, `SourceWithSecret`, `Endpoint`, `PortalToken` ...) print them as
 `<redacted>` in `toString()`, so logging one is safe.
+
+## Upgrading to 1.3
+
+Code that calls the SDK compiles unchanged. `Source` (`connection`), `EventDetail` and
+`EventDebugEvent` (`recovery`) gained a component at the end and keep their old constructors, so
+only a record deconstruction pattern over one of them (`case Source(var id, ...)`) no longer
+compiles: add the new component to the pattern, or read the record through its accessors.
 
 ## Upgrading to 1.2
 

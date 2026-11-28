@@ -61,6 +61,11 @@ class ConvenienceOverloadsTest {
                         "GET", "/api/webhook-subscriptions", Map.of("applicationId", "app_1", "endpointId", "ep_1", "limit", "100")),
                 // exports with no ids export everything
                 req("sources.export()", h -> h.sources().export(), "GET", "/api/sources/export", Map.of()),
+                // connected sources
+                req("sources.getConnection(id)", h -> h.sources().getConnection("src_1"), "GET", "/api/sources/src_1/connection", Map.of()),
+                req("sources.disconnect(id)", h -> h.sources().disconnect("src_1"), "DELETE", "/api/sources/src_1/connection", Map.of()),
+                req("sources.runRecovery(id)", h -> h.sources().runRecovery("src_1"), "POST", "/api/sources/src_1/connection/reconcile", Map.of()),
+                req("sources.listRecoveryItems(id)", h -> h.sources().listRecoveryItems("src_1"), "GET", "/api/sources/src_1/connection/items", Map.of()),
                 req("destinations.export()", h -> h.destinations().export(), "GET", "/api/destinations/export", Map.of()),
                 req("routes.export()", h -> h.routes().export(), "GET", "/api/routes/export", Map.of()),
                 req("routes.export(ids)", h -> h.routes().export(List.of("r1", "r2")), "GET", "/api/routes/export", Map.of("ids", "r1,r2")),

@@ -59,13 +59,13 @@ public record SourceWithSecret(
         allowedMethods = allowedMethods == null ? List.of() : List.copyOf(allowedMethods);
     }
 
-    /** The same source without the secret and verify token. */
+    /** The same source without the secret and verify token. A source is never connected when created, so its {@code connection} is null. */
     public Source toSource() {
         return new Source(id, organizationId, name, slug, provider, description, hasSigningSecret, signingSecretLast4,
                 verifiesWithoutSecret, awaitingSigningSecret, rejectInvalidSignatures, rateLimitPerMinute, isActive,
                 customDomainId, ipFilterMode, ipAllowlist, ipDenylist, encryptFields, maskFields, dedupEnabled,
                 dedupStrategy, dedupWindowHours, dedupCustomHeader, transientMode, allowedMethods, eventCount,
-                routeCount, ingestUrl, createdAt, updatedAt, catalogProvider);
+                routeCount, ingestUrl, createdAt, updatedAt, catalogProvider, null);
     }
 
     /** Credentials are printed as {@code <redacted>}, so logging this record is safe. */
