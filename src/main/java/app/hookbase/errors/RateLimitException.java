@@ -15,6 +15,13 @@ public final class RateLimitException extends HookbaseApiException {
         this.retryAfter = retryAfter;
     }
 
+    /** With the parsed error response body; see {@link #body()}. */
+    public RateLimitException(
+            String message, Duration retryAfter, String requestId, Map<String, Object> details, Map<String, Object> body) {
+        super(message, 429, "rate_limit_exceeded", requestId, details, body);
+        this.retryAfter = retryAfter;
+    }
+
     /** How long the API asked the caller to wait ({@code Retry-After}), or {@code null} if it didn't say. */
     public Duration retryAfter() {
         return retryAfter;
