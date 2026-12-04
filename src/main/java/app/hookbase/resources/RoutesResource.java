@@ -10,10 +10,12 @@ import app.hookbase.models.CircuitStatusInfo;
 import app.hookbase.models.ImportResult;
 import app.hookbase.models.Route;
 import app.hookbase.models.RouteBulkUpdateResult;
+import app.hookbase.models.ShadowDelivery;
 import app.hookbase.params.CircuitBreakerConfigParams;
 import app.hookbase.params.CreateRouteParams;
 import app.hookbase.params.ImportParams;
 import app.hookbase.params.ListRoutesParams;
+import app.hookbase.params.ListShadowDeliveriesParams;
 import app.hookbase.params.UpdateRouteParams;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.LinkedHashMap;
@@ -174,5 +176,56 @@ public final class RoutesResource extends BaseResource {
 
     public void updateCircuitConfig(String routeId, CircuitBreakerConfigParams config) {
         updateCircuitConfig(routeId, config, null);
+    }
+
+    // ---- shadow traffic ----------------------------------------------------------------------
+
+    /**
+     * One page of a shadow route's copy log, newest first. A shadow route (one whose destination's
+     * purpose is {@code shadow}) sends sampled, scrubbed copies of matching events instead of
+     * deliveries, and this log is their only record; a live route's is empty. Pass the returned
+     * {@link Page#cursor()} back as {@code cursor} for the next page; it is {@code null} on the last.
+     * A route that does not exist is a {@code NotFoundException}, a cursor this endpoint did not
+     * issue a {@code ValidationException} ({@code errorCode()} {@code INVALID_CURSOR}).
+     */
+    public Page<ShadowDelivery> listShadowDeliveries(String routeId, ListShadowDeliveriesParams params, RequestOptions options) {
+        return shadowPage(routeId, query(params), options);
+    }
+
+    public Page<ShadowDelivery> listShadowDeliveries(String routeId, ListShadowDeliveriesParams params) {
+        return listShadowDeliveries(routeId, params, null);
+    }
+
+    public Page<ShadowDelivery> listShadowDeliveries(String routeId) {
+        return listShadowDeliveries(routeId, null, null);
+    }
+
+    /** A shadow route's whole copy log, newest first, fetched 100 at a time (or {@code limit}) as you iterate. */
+    public Pager<ShadowDelivery> listAllShadowDeliveries(String routeId, ListShadowDeliveriesParams params, RequestOptions options) {
+        Map<String, Object> q = query(params);
+        q.putIfAbsent("limit", 100);
+        String start = (String) q.remove("cursor");
+        return Pager.cursor(start, cursor -> {
+            Map<String, Object> page = new LinkedHashMap<>(q);
+            if (cursor != null) page.put("cursor", cursor);
+            return shadowPage(routeId, page, options);
+        });
+    }
+
+    public Pager<ShadowDelivery> listAllShadowDeliveries(String routeId, ListShadowDeliveriesParams params) {
+        return listAllShadowDeliveries(routeId, params, null);
+    }
+
+    public Pager<ShadowDelivery> listAllShadowDeliveries(String routeId) {
+        return listAllShadowDeliveries(routeId, null, null);
+    }
+
+    /** {@code {"shadowDeliveries": [...], "nextCursor"}} as a {@link Page}: there is more while a cursor comes back. */
+    private Page<ShadowDelivery> shadowPage(String routeId, Map<String, Object> q, RequestOptions options) {
+        JsonNode node = get(PATH + "/" + seg(routeId) + "/shadow-deliveries", q, options);
+        List<ShadowDelivery> data = list(node, "shadowDeliveries", ShadowDelivery.class);
+        String cursor = InboundSupport.text(node, "nextCursor");
+        int limit = q.get("limit") instanceof Number n ? n.intValue() : 50;
+        return new Page<>(data, data.size(), limit, 0, cursor != null, cursor);
     }
 }

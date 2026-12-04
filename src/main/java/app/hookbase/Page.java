@@ -12,9 +12,10 @@ import java.util.List;
  *   <li><b>Offset</b> lists (deliveries): the API reports no total, so {@code total} is the size of
  *       this page; {@code offset} is where it starts and {@code hasMore} means the page was full.
  *   <li><b>Cursor</b> lists (applications, endpoints, event types, subscriptions, messages, DLQ,
- *       events): {@code cursor} is the value to pass as the next request's {@code cursor}, {@code
- *       null} once {@code hasMore} is false, and {@code offset} is 0. {@code total} is the size of
- *       this page, except for events listed with {@code includeTotal}, where it is the whole count.
+ *       events, a route's shadow deliveries): {@code cursor} is the value to pass as the next
+ *       request's {@code cursor}, {@code null} once {@code hasMore} is false, and {@code offset} is
+ *       0. {@code total} is the size of this page, except for events listed with
+ *       {@code includeTotal}, where it is the whole count.
  * </ul>
  *
  * <p>Every paginated list method has a {@code listAll} counterpart that follows the pages for you.

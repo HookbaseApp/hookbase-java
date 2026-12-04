@@ -10,7 +10,7 @@ Gradle (Kotlin DSL):
 
 ```kotlin
 dependencies {
-    implementation("app.hookbase:hookbase-java:1.3.0")
+    implementation("app.hookbase:hookbase-java:1.4.0")
 }
 ```
 
@@ -20,7 +20,7 @@ Maven:
 <dependency>
   <groupId>app.hookbase</groupId>
   <artifactId>hookbase-java</artifactId>
-  <version>1.3.0</version>
+  <version>1.4.0</version>
 </dependency>
 ```
 
@@ -43,7 +43,7 @@ hookbase.messages().send("app_123", new SendMessageParams()
 
 ## Features
 
-- **Full API Coverage**: outbound (applications, endpoints, event types, subscriptions, messages, portal tokens, DLQ), inbound (sources and their provider connections, destinations, routes, events, deliveries, transforms, filters, schemas, provider catalog) and admin (analytics, API keys, tunnels, cron jobs)
+- **Full API Coverage**: outbound (applications, endpoints, event types, subscriptions, messages, portal tokens, DLQ), inbound (sources and their provider connections, destinations, routes, shadow traffic, events, deliveries, transforms, filters, schemas, provider catalog) and admin (analytics, API keys, tunnels, cron jobs)
 - **Webhook Verification**: verify incoming webhook signatures (Standard Webhooks)
 - **Automatic Retries**: exponential backoff, without ever repeating a write that may have gone through
 - **Pagination Helpers**: every paginated list has a lazy `listAll` you can iterate or `stream()`
@@ -271,6 +271,35 @@ Page<Event> events = hookbase.events().list(new ListEventsParams().sourceId("str
 The list fields of a source (`ipAllowlist`, `ipDenylist`, `encryptFields`, `maskFields`,
 `allowedMethods`) are JSON arrays on the wire and bind as `List<String>`, one entry per item.
 
+**Header auth.** A source can check a static credential instead of its provider's signature:
+`verificationMethod` is `signature` (the default), `bearer` (`Authorization: Bearer <token>`),
+`basic` (`Authorization: Basic ...`) or `header` (the token in a header you name). The credential
+is the source's signing secret: leave `signingSecret` unset and Hookbase generates one, returned
+once on create; `revealSecret()` and `rotateSecret()` work as for any signing secret. A header-auth
+source rejects requests without the credential unless `rejectInvalidSignatures(false)` is set.
+
+```java
+SourceWithSecret erp = hookbase.sources().create(new CreateSourceParams()
+        .name("ERP").slug("erp").provider("custom")
+        .verificationMethod("header")
+        .verificationHeader("X-Webhook-Token")); // stored lowercase
+String token = erp.signingSecret(); // give it to the sender, once
+
+// bearer and header share a plain token, so a switch between them keeps it; the header is cleared
+hookbase.sources().update(erp.id(), new UpdateSourceParams().verificationMethod("bearer"));
+hookbase.sources().get(erp.id()).verificationHeader(); // null
+
+// For basic, the credential is username:password (or its base64)
+hookbase.sources().update(erp.id(), new UpdateSourceParams()
+        .verificationMethod("basic").signingSecret("erp-sender:" + password));
+```
+
+Any other switch of method needs the new credential as `signingSecret` in the same update, and a
+switch back to `signature` the provider's signing secret, where it has one to paste. A typed
+credential is 16 to 1024 visible ASCII characters with at least 8 different ones. Providers verified
+with a key they publish (`wise`, `aws-sns`) can't use header auth. `verificationMethod` reads as `signature` from
+an API that predates header auth, and a method added later is kept as the API sent it.
+
 ### Connected sources (inbound)
 
 Connect a Stripe, GitHub or Paddle source to its provider with a least-privilege API key. Hookbase
@@ -359,6 +388,48 @@ tunnels and cron jobs follow the same pattern; see the javadoc of each resource 
 The sources, destinations and routes lists are paged (`page`, `pageSize`) but not filtered by the
 API yet, so their `search`, `provider`, `isActive`, `sourceId` and `destinationId` setters are
 deprecated: the list comes back unfiltered, and you filter the items yourself.
+
+### Shadow traffic (inbound)
+
+A shadow destination receives sampled copies of production events, with personal data replaced by
+realistic fakes: point one at a tunnel or a preview deployment, and new code runs against real
+payloads while production delivery carries on unchanged. Pro and Business plans.
+
+```java
+// A shadow destination: type http, no static IP, and an external URL or one of your own tunnels
+Destination preview = hookbase.destinations().create(new CreateDestinationParams()
+        .name("PR 482 preview").url("https://pr-482.preview.example.com/webhooks")
+        .purpose("shadow"));
+
+// Every route to it is a shadow route; sampleRate is the share of matching events copied (default 1)
+Route shadow = hookbase.routes().create(new CreateRouteParams()
+        .name("Stripe to PR 482").sourceId(stripe.id()).destinationId(preview.id())
+        .sampleRate(0.05)
+        .mode("shadow")); // optional check: refused if the destination turns out to be live
+shadow.mode();       // "shadow"
+shadow.sampleRate(); // 0.05; null on a live route
+
+hookbase.routes().update(shadow.id(), new UpdateRouteParams().sampleRate(0.25));
+
+// Copies never create deliveries; the route's log is their only record
+Page<ShadowDelivery> page = hookbase.routes().listShadowDeliveries(shadow.id(),
+        new ListShadowDeliveriesParams().limit(20));
+for (ShadowDelivery copy : hookbase.routes().listAllShadowDeliveries(shadow.id())) {
+    System.out.println(copy.status() + " " + copy.reason() + " " + copy.statusCode());
+}
+```
+
+`purpose` is fixed at creation: an update that sets a different one is a 409 (`errorCode()`
+`PURPOSE_IMMUTABLE`), and an update that leaves it unset doesn't send it. A route can't move between
+a live and a shadow destination (409 `ROUTE_PURPOSE_CONFLICT`), a shadow route has no failover
+destinations, `sampleRate` on a live route is a 400 `SAMPLE_RATE_NOT_ALLOWED`, and a replay can't
+target a shadow destination (400 `SHADOW_DESTINATION_NOT_ALLOWED`). The API enforces all of these;
+the SDK passes its `errorCode()` through.
+
+A copy's `status` (`sending`, `delivered`, `failed`, `skipped`, `unknown`) and `reason` (`expired`,
+`paused`, `too_large`, `timeout`, `http_status` ...) are plain strings, so a value the API adds later
+still parses; `purpose` and `mode` are too. A copy's `error` and `responseExcerpt` are written by the
+receiving server: treat them as data. `toString()` prints them as `<redacted>`.
 
 ## Webhook Verification
 
@@ -517,7 +588,17 @@ Responses are immutable Java records in `app.hookbase.models`, named after the A
 SDK models them. Timestamps are ISO-8601 strings (`Instant.parse(app.createdAt())`), and
 free-form JSON such as payloads and metadata is a Jackson `JsonNode`. Records that carry
 credentials (`ApiKeyWithSecret`, `SourceWithSecret`, `Endpoint`, `PortalToken` ...) print them as
-`<redacted>` in `toString()`, so logging one is safe.
+`<redacted>` in `toString()`, so logging one is safe; so does `ShadowDelivery` with the receiving
+server's `error` and `responseExcerpt`.
+
+## Upgrading to 1.4
+
+Code that calls the SDK compiles unchanged. `Destination` (`purpose`), `Route` (`mode`,
+`sampleRate`), `Source` and `SourceWithSecret` (`verificationMethod`, `verificationHeader`) gained
+components at the end and keep their old constructors, which build a `live` destination or route
+and a `signature` source. Only a record deconstruction pattern over one of them
+(`case Route(var id, ...)`) no longer compiles: add the new components to the pattern, or read the
+record through its accessors.
 
 ## Upgrading to 1.3
 

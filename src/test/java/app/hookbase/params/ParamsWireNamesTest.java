@@ -34,20 +34,23 @@ class ParamsWireNamesTest {
     static Stream<Arguments> params() {
         return Stream.of(
                 // inbound
-                of(CreateSourceParams.class, "allowedMethods catalogProvider dedupCustomHeader dedupEnabled dedupStrategy dedupWindowHours description encryptFields ipAllowlist ipDenylist ipFilterMode maskFields name provider rateLimitPerMinute rejectInvalidSignatures signingSecret slug transientMode verifyToken"),
-                of(UpdateSourceParams.class, "allowedMethods dedupCustomHeader dedupEnabled dedupStrategy dedupWindowHours description encryptFields ipAllowlist ipDenylist ipFilterMode isActive maskFields name provider rateLimitPerMinute rejectInvalidSignatures signingSecret transientMode verifyToken"),
+                of(CreateSourceParams.class, "allowedMethods catalogProvider dedupCustomHeader dedupEnabled dedupStrategy dedupWindowHours description encryptFields ipAllowlist ipDenylist ipFilterMode maskFields name provider rateLimitPerMinute rejectInvalidSignatures signingSecret slug transientMode verificationHeader verificationMethod verifyToken"),
+                of(UpdateSourceParams.class, "allowedMethods dedupCustomHeader dedupEnabled dedupStrategy dedupWindowHours description encryptFields ipAllowlist ipDenylist ipFilterMode isActive maskFields name provider rateLimitPerMinute rejectInvalidSignatures signingSecret transientMode verificationHeader verificationMethod verifyToken"),
                 // search/provider/isActive are deprecated: sent, but the API's list reads only page and pageSize.
                 of(ListSourcesParams.class, "isActive page pageSize provider search"),
                 of(ConnectSourceParams.class, "credential events githubOrganization githubRepository provider"),
                 of(UpdateSourceConnectionParams.class, "credential reconcileEnabled"),
                 of(ListRecoveryItemsParams.class, "limit status"),
-                of(CreateDestinationParams.class, "authConfig authType batchSize batchWindowSeconds config fieldMapping headers method name slug throttle timeoutMs type url useStaticIp"),
-                of(UpdateDestinationParams.class, "authConfig authType batchSize batchWindowSeconds config fieldMapping headers isActive method name throttle timeoutMs url useStaticIp"),
+                of(CreateDestinationParams.class, "authConfig authType batchSize batchWindowSeconds config fieldMapping headers method name purpose slug throttle timeoutMs type url useStaticIp"),
+                // purpose is a check, not a change: the API answers 409 PURPOSE_IMMUTABLE unless it matches.
+                of(UpdateDestinationParams.class, "authConfig authType batchSize batchWindowSeconds config fieldMapping headers isActive method name purpose throttle timeoutMs url useStaticIp"),
                 of(RotateDestinationSecretParams.class, "gracePeriodSeconds"),
                 of(ListDestinationsParams.class, "isActive page pageSize search"),
-                of(CreateRouteParams.class, "destinationId expectedResponse failoverAfterAttempts failoverDestinationIds failureThreshold filterConditions filterId filterLogic holdOnCircuitOpen isActive name notifyEmails notifyOnFailure notifyOnRecovery notifyOnSuccess priority schemaId sourceId transformId"),
-                of(UpdateRouteParams.class, "destinationId expectedResponse failoverAfterAttempts failoverDestinationIds failureThreshold filterConditions filterId filterLogic holdOnCircuitOpen isActive name notifyEmails notifyOnFailure notifyOnRecovery notifyOnSuccess priority schemaId sourceId transformId"),
+                // mode is a check, not a setting: the API answers 400 ROUTE_MODE_MISMATCH unless it is the destination's purpose.
+                of(CreateRouteParams.class, "destinationId expectedResponse failoverAfterAttempts failoverDestinationIds failureThreshold filterConditions filterId filterLogic holdOnCircuitOpen isActive mode name notifyEmails notifyOnFailure notifyOnRecovery notifyOnSuccess priority sampleRate schemaId sourceId transformId"),
+                of(UpdateRouteParams.class, "destinationId expectedResponse failoverAfterAttempts failoverDestinationIds failureThreshold filterConditions filterId filterLogic holdOnCircuitOpen isActive name notifyEmails notifyOnFailure notifyOnRecovery notifyOnSuccess priority sampleRate schemaId sourceId transformId"),
                 of(ListRoutesParams.class, "destinationId isActive page pageSize sourceId"),
+                of(ListShadowDeliveriesParams.class, "cursor limit"),
                 of(CircuitBreakerConfigParams.class, "circuitCooldownSeconds circuitFailureThreshold circuitProbeSuccessThreshold"),
                 of(ImportParams.class, "conflictStrategy validateOnly"),
                 of(CreateTransformParams.class, "code description inputFormat name outputFormat slug transformType"),

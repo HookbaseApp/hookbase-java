@@ -46,14 +46,16 @@ class SourceContractTest {
 
     /**
      * The fields POST /api/sources accepts: api/src/__tests__/unit/source-schema-strict.test.ts,
-     * SDK_CREATE_FIELDS plus API_ONLY_CREATE_FIELDS (catalogProvider, create only).
-     * The schema is strict, so a key outside this set is a 400.
+     * SDK_CREATE_FIELDS plus API_ONLY_CREATE_FIELDS (catalogProvider, create only) and
+     * API_ONLY_FIELDS (verificationMethod, verificationHeader: header auth, migration 0154, which
+     * this SDK carries from 1.4). The schema is strict, so a key outside this set is a 400.
      */
     static final Set<String> API_SOURCE_CREATE_FIELDS = Set.of(
             "name", "slug", "provider", "description", "signingSecret", "rejectInvalidSignatures",
             "rateLimitPerMinute", "ipFilterMode", "ipAllowlist", "ipDenylist", "encryptFields",
             "maskFields", "dedupEnabled", "dedupStrategy", "dedupWindowHours", "dedupCustomHeader",
-            "transientMode", "allowedMethods", "verifyToken", "catalogProvider");
+            "transientMode", "allowedMethods", "verifyToken", "catalogProvider",
+            "verificationMethod", "verificationHeader");
 
     /** Fields only create takes: the slug is part of the ingest URL, and catalogProvider is fixed once recorded. */
     static final List<String> CREATE_ONLY_SOURCE_FIELDS = List.of("catalogProvider", "slug");
@@ -73,11 +75,14 @@ class SourceContractTest {
 
     static final Set<String> DESTINATION_CREATE_FIELDS = Set.of(
             "name", "slug", "type", "url", "method", "headers", "authType", "authConfig",
-            "timeoutMs", "throttle", "config", "fieldMapping", "useStaticIp", "batchSize", "batchWindowSeconds");
+            "timeoutMs", "throttle", "config", "fieldMapping", "useStaticIp", "batchSize", "batchWindowSeconds",
+            "purpose");
 
+    /** purpose: the API takes it on update only as a check (409 PURPOSE_IMMUTABLE unless it matches). */
     static final Set<String> DESTINATION_UPDATE_FIELDS = Set.of(
             "name", "url", "method", "headers", "authType", "authConfig", "timeoutMs",
-            "throttle", "isActive", "config", "fieldMapping", "useStaticIp", "batchSize", "batchWindowSeconds");
+            "throttle", "isActive", "config", "fieldMapping", "useStaticIp", "batchSize", "batchWindowSeconds",
+            "purpose");
 
     /** Columns the destinations table never had, and the pre-timeoutMs spelling. */
     static final List<String> STALE_DESTINATION_FIELDS = List.of("description", "retryCount", "retryInterval", "timeout");

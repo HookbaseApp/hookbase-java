@@ -19,6 +19,11 @@ class RedactionTest {
 
         assertThat(read("{\"id\":\"s1\",\"signingSecret\":\"whsec_abc\",\"verifyToken\":\"vt_1\"}", SourceWithSecret.class).toString())
                 .doesNotContain("whsec_abc").doesNotContain("vt_1");
+        // A header-auth source's signing secret is the bearer/basic/header credential itself.
+        assertThat(read("{\"id\":\"s2\",\"verificationMethod\":\"bearer\",\"signingSecret\":\"bearer_tok_123456\"}", SourceWithSecret.class).toString())
+                .doesNotContain("bearer_tok_123456").contains("verificationMethod=bearer");
+        assertThat(read("{\"id\":\"c1\",\"error\":\"echo: Bearer abc\",\"responseExcerpt\":\"cookie=s3cr3t\"}", ShadowDelivery.class).toString())
+                .doesNotContain("Bearer abc").doesNotContain("s3cr3t");
         assertThat(read("{\"id\":\"e1\",\"secret\":\"whsec_xyz\"}", Endpoint.class).toString()).doesNotContain("whsec_xyz");
         assertThat(read("{\"secret\":\"whsec_new\",\"secretVersion\":2}", EndpointRotateSecretResult.class).toString())
                 .doesNotContain("whsec_new").contains("secretVersion=2");

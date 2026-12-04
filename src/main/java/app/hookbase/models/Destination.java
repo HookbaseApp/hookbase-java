@@ -27,6 +27,10 @@ import java.util.Map;
  * @param signingSecret the plaintext signing secret ({@code whsec_...}): set on the {@code create}
  *     response of an {@code http} destination only, and shown only that once; {@code null} on
  *     every other response
+ * @param purpose {@code live} (production delivery, the default) or {@code shadow} (receives
+ *     sampled, scrubbed copies of production events through shadow routes, and never production
+ *     delivery). Fixed when the destination is created. Read as {@code live} when the API sends
+ *     none; a value the API adds later is kept as sent
  */
 public record Destination(
         String id,
@@ -54,7 +58,49 @@ public record Destination(
         String createdAt,
         String updatedAt,
         boolean hasSigningSecret,
-        String signingSecret) {
+        String signingSecret,
+        String purpose) {
+
+    public Destination {
+        purpose = purpose == null ? "live" : purpose;
+    }
+
+    /**
+     * A {@code live} destination: the constructor this record had before shadow traffic, kept so
+     * code that builds one (a test stub, say) still compiles.
+     */
+    public Destination(
+            String id,
+            String organizationId,
+            String name,
+            String slug,
+            String type,
+            String url,
+            String method,
+            Map<String, String> headers,
+            String authType,
+            JsonNode authConfig,
+            int timeoutMs,
+            DestinationThrottle throttle,
+            boolean isActive,
+            boolean useStaticIp,
+            JsonNode config,
+            List<DestinationFieldMapping> fieldMapping,
+            Integer batchSize,
+            Integer batchWindowSeconds,
+            long deliveryCount,
+            Integer routeCount,
+            Long successCount,
+            Long failureCount,
+            String createdAt,
+            String updatedAt,
+            boolean hasSigningSecret,
+            String signingSecret) {
+        this(id, organizationId, name, slug, type, url, method, headers, authType, authConfig, timeoutMs, throttle,
+                isActive, useStaticIp, config, fieldMapping, batchSize, batchWindowSeconds, deliveryCount, routeCount,
+                successCount, failureCount, createdAt, updatedAt, hasSigningSecret, signingSecret, null);
+    }
+
     /** Credentials are printed as {@code <redacted>}, so logging this record is safe. */
     @Override
     public String toString() {

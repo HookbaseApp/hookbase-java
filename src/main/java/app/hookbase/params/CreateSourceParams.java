@@ -125,4 +125,30 @@ public final class CreateSourceParams extends Params<CreateSourceParams> {
     public CreateSourceParams catalogProvider(String catalogProvider) {
         return set("catalogProvider", catalogProvider);
     }
+
+    /**
+     * How requests are checked: {@code signature} (the provider's own signature scheme, the
+     * default), or a static credential instead: {@code bearer} ({@code Authorization: Bearer
+     * <token>}), {@code basic} ({@code Authorization: Basic ...}) or {@code header} (the token in
+     * the header named by {@link #verificationHeader}). The credential is {@code signingSecret}:
+     * the token, or for {@code basic} {@code username:password} or its base64. Leave
+     * {@code signingSecret} unset and the API generates one, returned once on the created source.
+     * A typed credential must be 16 to 1024 visible ASCII characters with at least 8 different
+     * ones. A header-auth source rejects requests without the credential unless
+     * {@code rejectInvalidSignatures(false)} is set. Providers verified with a key they publish
+     * ({@code wise}, {@code aws-sns}) can't use header auth.
+     */
+    public CreateSourceParams verificationMethod(String verificationMethod) {
+        return set("verificationMethod", verificationMethod);
+    }
+
+    /**
+     * For {@code verificationMethod("header")}, which needs it: the header the sender puts the token
+     * in, e.g. {@code X-Webhook-Token}. Stored lowercase. A 400 with any other method, and for
+     * headers Hookbase stores or reads itself ({@code content-type}, {@code webhook-id},
+     * {@code cf-*}, {@code x-hookbase-*}...).
+     */
+    public CreateSourceParams verificationHeader(String verificationHeader) {
+        return set("verificationHeader", verificationHeader);
+    }
 }

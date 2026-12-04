@@ -8,8 +8,8 @@ import java.util.Map;
 /**
  * Body for {@code destinations().update()}. Only the fields you set are changed; set
  * {@code headers}, {@code authType}, {@code authConfig}, {@code throttle} (resets to {@code off}),
- * {@code config} or {@code fieldMapping} to {@code null} to clear it. A destination's slug and type
- * cannot be changed.
+ * {@code config} or {@code fieldMapping} to {@code null} to clear it. A destination's slug, type
+ * and purpose cannot be changed.
  */
 public final class UpdateDestinationParams extends Params<UpdateDestinationParams> {
     public UpdateDestinationParams name(String name) {
@@ -68,5 +68,15 @@ public final class UpdateDestinationParams extends Params<UpdateDestinationParam
 
     public UpdateDestinationParams batchWindowSeconds(int batchWindowSeconds) {
         return set("batchWindowSeconds", batchWindowSeconds);
+    }
+
+    /**
+     * Not a setting: a destination's purpose never changes. Leave it unset (it is then not sent).
+     * Set, it is a check that the destination still has this purpose: the API accepts the update
+     * only when it matches, and otherwise answers 409 ({@code ConflictException},
+     * {@code errorCode()} {@code PURPOSE_IMMUTABLE}). To change it, create a new destination.
+     */
+    public UpdateDestinationParams purpose(String purpose) {
+        return set("purpose", purpose);
     }
 }
