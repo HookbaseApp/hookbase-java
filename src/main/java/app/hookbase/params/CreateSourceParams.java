@@ -34,9 +34,13 @@ public final class CreateSourceParams extends Params<CreateSourceParams> {
      * <ul>
      *   <li>{@code provider}: the vendor issues it. Required for several ({@code standard-webhooks}
      *       and its aliases, {@code airtable}, {@code gitlab-signing-token},
-     *       {@code supabase-auth-hooks}, {@code jira}, {@code discord}, {@code sendgrid}); a
-     *       missing or malformed one is a 400.
+     *       {@code supabase-auth-hooks}, {@code discord}, {@code sendgrid}); a missing or
+     *       malformed one is a 400.
      *   <li>{@code operator}: omit it and the API generates one, returned once on the created source.
+     *   <li>{@code either} ({@code tally}, {@code sumsub}, {@code launchdarkly}, {@code bitbucket},
+     *       {@code jira}, {@code heroku}, {@code calendly}): the vendor issues a secret and also
+     *       accepts one typed in. Omit it and the API generates one, returned once on the created
+     *       source, to paste into the vendor; or paste the vendor's.
      *   <li>{@code public_key}: the vendor's public key (PEM or base64).
      *   <li>{@code built_in} ({@code wise}, {@code wise-sandbox}, {@code aws-sns}): send nothing;
      *       any secret is a 400.

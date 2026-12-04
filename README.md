@@ -246,6 +246,12 @@ SourceWithSecret stripe = hookbase.sources().create(new CreateSourceParams()
         .provider(KnownSourceProviders.STRIPE)
         .signingSecret("whsec_...")); // vendor-issued: required, format-checked
 
+// "operator" and "either" (jira, bitbucket...) providers: omit signingSecret and the created
+// source returns a generated one, once, to paste into the vendor ("either" also takes the vendor's)
+SourceWithSecret jira = hookbase.sources().create(new CreateSourceParams()
+        .name("Jira").slug("jira").provider(KnownSourceProviders.JIRA));
+System.out.println(jira.signingSecret());
+
 // Providers that verify with no secret (wise, aws-sns) return a null signingSecret
 SourceWithSecret wise = hookbase.sources().create(new CreateSourceParams()
         .name("Wise").slug("wise").provider(KnownSourceProviders.WISE));
