@@ -111,8 +111,8 @@ public final class SourcesResource extends BaseResource {
     /**
      * Replace the signing secret with a new Hookbase-generated one, and return it.
      *
-     * <p>Only for providers whose secret Hookbase generates (catalog {@code secretSource}
-     * {@code operator} or {@code none}). The API answers 400 ({@code ValidationException}) when there
+     * <p>Only for providers whose secret Hookbase can generate (catalog {@code secretSource}
+     * {@code operator}, {@code either} or {@code none}). The API answers 400 ({@code ValidationException}) when there
      * is nothing it can generate: providers that verify without a secret ({@code wise},
      * {@code aws-sns}), public-key providers ({@code discord}, {@code sendgrid}...), vendor-issued
      * secrets ({@code stripe}, {@code standard-webhooks}...) and secrets issued after registration
