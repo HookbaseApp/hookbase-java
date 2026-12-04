@@ -244,7 +244,8 @@ SourceWithSecret stripe = hookbase.sources().create(new CreateSourceParams()
         .name("Stripe")
         .slug("stripe")
         .provider(KnownSourceProviders.STRIPE)
-        .signingSecret("whsec_...")); // vendor-issued: required, format-checked
+        // Vendor-issued: paste it. Left out, the source is created awaiting it (awaitingSigningSecret)
+        .signingSecret("whsec_..."));
 
 // "operator" and "either" (jira, bitbucket...) providers: omit signingSecret and the created
 // source returns a generated one, once, to paste into the vendor ("either" also takes the vendor's)
