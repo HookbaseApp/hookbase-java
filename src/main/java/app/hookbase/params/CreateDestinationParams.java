@@ -100,4 +100,18 @@ public final class CreateDestinationParams extends Params<CreateDestinationParam
     public CreateDestinationParams batchWindowSeconds(int batchWindowSeconds) {
         return set("batchWindowSeconds", batchWindowSeconds);
     }
+
+    /**
+     * {@code live} (the default when unset) or {@code shadow}. A shadow destination receives only
+     * sampled copies of production events, with personal data replaced by fakes, through shadow
+     * routes, and never production delivery: point one at a dev tunnel or a preview deployment.
+     * Pro and Business plans ({@code ForbiddenException} otherwise). It must be an {@code http}
+     * destination without a static IP, and its URL an external host or exactly one of the
+     * organization's own tunnel URLs ({@code .../t/<subdomain>...}); the API answers 400 otherwise
+     * (e.g. {@code errorCode()} {@code SHADOW_DESTINATION_HTTP_ONLY}). The purpose cannot be
+     * changed later.
+     */
+    public CreateDestinationParams purpose(String purpose) {
+        return set("purpose", purpose);
+    }
 }

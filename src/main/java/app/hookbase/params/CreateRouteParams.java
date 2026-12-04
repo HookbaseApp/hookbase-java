@@ -3,7 +3,14 @@ package app.hookbase.params;
 import java.util.List;
 import java.util.Map;
 
-/** Body for {@code routes().create()}. {@code name}, {@code sourceId} and {@code destinationId} are required. */
+/**
+ * Body for {@code routes().create()}. {@code name}, {@code sourceId} and {@code destinationId} are
+ * required.
+ *
+ * <p>A route to a shadow destination is a shadow route: it sends a sample of matching events
+ * ({@link #sampleRate}) as scrubbed copies instead of deliveries, and can't have failover
+ * destinations. A live route can't fail over to a shadow destination.
+ */
 public final class CreateRouteParams extends Params<CreateRouteParams> {
     public CreateRouteParams name(String name) {
         return set("name", name);
@@ -95,5 +102,27 @@ public final class CreateRouteParams extends Params<CreateRouteParams> {
      */
     public CreateRouteParams holdOnCircuitOpen(boolean holdOnCircuitOpen) {
         return set("holdOnCircuitOpen", holdOnCircuitOpen);
+    }
+
+    /**
+     * Shadow routes only (a route whose destination's purpose is {@code shadow}): the share of
+     * matching events copied, from 0.0001 (one in 10,000) to 1 (every event, the default). Kept in
+     * steps of 0.0001; the API rounds other values to the nearest step. Sampling is deterministic:
+     * at a given rate a route always copies a given event or never does. A route to a live
+     * destination refuses it (400, {@code errorCode()} {@code SAMPLE_RATE_NOT_ALLOWED}), and a value
+     * out of range is a 400 {@code SAMPLE_RATE_INVALID}.
+     */
+    public CreateRouteParams sampleRate(double sampleRate) {
+        return set("sampleRate", sampleRate);
+    }
+
+    /**
+     * Not a setting: a route's mode is always its destination's purpose. Set {@code shadow} when you
+     * mean to create a shadow route, so that a destination that turns out to be live is refused (400,
+     * {@code errorCode()} {@code ROUTE_MODE_MISMATCH}) instead of creating a live route that delivers
+     * every matching event in full; {@code live} checks the reverse. Left out when unset.
+     */
+    public CreateRouteParams mode(String mode) {
+        return set("mode", mode);
     }
 }

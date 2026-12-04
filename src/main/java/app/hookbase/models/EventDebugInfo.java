@@ -14,7 +14,10 @@ import java.util.List;
  * @param deliveries each delivery with retry, failure-cluster and circuit details, as the API sent
  *     them; {@link #deliveryList()} has them typed
  * @param timing ingest-to-delivery timing breakdown (free-form)
- * @param filterEvaluations how each route's filter evaluated against the payload (free-form)
+ * @param filterEvaluations how each route's filter evaluated against the payload (free-form): per
+ *     route {@code routeId}, {@code routeName}, {@code hasFilter}, {@code evaluation}, the route's
+ *     {@code mode} and {@code sampleRate} (as on {@link Route}), and for a shadow route
+ *     {@code shadow}: {@code inSample}, whether this event is in its sample, and a {@code note}
  * @param recentConfigChanges audit-log entries for the source/routes/destinations involved
  * @param debug holds {@code curlCommand}; read it with {@link #curlCommand()}
  */

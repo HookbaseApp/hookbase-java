@@ -39,6 +39,14 @@ import java.util.List;
  * @param connection the source's connection to its provider (Stripe, GitHub or Paddle), on
  *     {@code list()} and {@code get()}; {@code null} when it is not connected.
  *     {@code sources().getConnection()} has the whole of it
+ * @param verificationMethod how requests are checked: {@code signature} (the provider's own
+ *     signature scheme, the default), or a static credential, which is the source's signing
+ *     secret: {@code bearer} ({@code Authorization: Bearer <secret>}), {@code basic}
+ *     ({@code Authorization: Basic <base64(username:password)>}) or {@code header} (the secret
+ *     in the header named by {@code verificationHeader}). Read as {@code signature} when the API
+ *     sends none; a value the API adds later is kept as sent
+ * @param verificationHeader for {@code header}: the header the sender puts the token in, stored
+ *     lowercase; {@code null} for every other method
  */
 public record Source(
         String id,
@@ -72,7 +80,53 @@ public record Source(
         String createdAt,
         String updatedAt,
         String catalogProvider,
-        SourceConnectionSummary connection) {
+        SourceConnectionSummary connection,
+        String verificationMethod,
+        String verificationHeader) {
+
+    /**
+     * A {@code signature} source: the constructor this record had in 1.3, before header auth, kept
+     * so code that builds one (a test stub, say) still compiles.
+     */
+    public Source(
+            String id,
+            String organizationId,
+            String name,
+            String slug,
+            String provider,
+            String description,
+            boolean hasSigningSecret,
+            String signingSecretLast4,
+            boolean verifiesWithoutSecret,
+            boolean awaitingSigningSecret,
+            boolean rejectInvalidSignatures,
+            Integer rateLimitPerMinute,
+            boolean isActive,
+            String customDomainId,
+            String ipFilterMode,
+            List<String> ipAllowlist,
+            List<String> ipDenylist,
+            List<String> encryptFields,
+            List<String> maskFields,
+            boolean dedupEnabled,
+            String dedupStrategy,
+            int dedupWindowHours,
+            String dedupCustomHeader,
+            boolean transientMode,
+            List<String> allowedMethods,
+            long eventCount,
+            long routeCount,
+            String ingestUrl,
+            String createdAt,
+            String updatedAt,
+            String catalogProvider,
+            SourceConnectionSummary connection) {
+        this(id, organizationId, name, slug, provider, description, hasSigningSecret, signingSecretLast4,
+                verifiesWithoutSecret, awaitingSigningSecret, rejectInvalidSignatures, rateLimitPerMinute, isActive,
+                customDomainId, ipFilterMode, ipAllowlist, ipDenylist, encryptFields, maskFields, dedupEnabled,
+                dedupStrategy, dedupWindowHours, dedupCustomHeader, transientMode, allowedMethods, eventCount,
+                routeCount, ingestUrl, createdAt, updatedAt, catalogProvider, connection, null, null);
+    }
 
     /**
      * A source with no connection: the constructor this record had before connected sources, kept
@@ -114,10 +168,11 @@ public record Source(
                 verifiesWithoutSecret, awaitingSigningSecret, rejectInvalidSignatures, rateLimitPerMinute, isActive,
                 customDomainId, ipFilterMode, ipAllowlist, ipDenylist, encryptFields, maskFields, dedupEnabled,
                 dedupStrategy, dedupWindowHours, dedupCustomHeader, transientMode, allowedMethods, eventCount,
-                routeCount, ingestUrl, createdAt, updatedAt, catalogProvider, null);
+                routeCount, ingestUrl, createdAt, updatedAt, catalogProvider, null, null, null);
     }
 
     public Source {
+        verificationMethod = verificationMethod == null ? "signature" : verificationMethod;
         ipAllowlist = ipAllowlist == null ? List.of() : List.copyOf(ipAllowlist);
         ipDenylist = ipDenylist == null ? List.of() : List.copyOf(ipDenylist);
         encryptFields = encryptFields == null ? List.of() : List.copyOf(encryptFields);

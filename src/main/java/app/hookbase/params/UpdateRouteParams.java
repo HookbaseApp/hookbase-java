@@ -8,6 +8,10 @@ import java.util.Map;
  * {@code filterConditions}, {@code filterLogic}, {@code transformId}, {@code schemaId},
  * {@code notifyEmails}, {@code failureThreshold}, {@code failoverDestinationIds},
  * {@code failoverAfterAttempts} or {@code expectedResponse} to {@code null} to clear it.
+ *
+ * <p>A route stays live or shadow: a {@code destinationId} with the other purpose is a 409
+ * ({@code ConflictException}, {@code errorCode()} {@code ROUTE_PURPOSE_CONFLICT}); create a new
+ * route instead.
  */
 public final class UpdateRouteParams extends Params<UpdateRouteParams> {
     public UpdateRouteParams name(String name) {
@@ -100,5 +104,15 @@ public final class UpdateRouteParams extends Params<UpdateRouteParams> {
      */
     public UpdateRouteParams holdOnCircuitOpen(boolean holdOnCircuitOpen) {
         return set("holdOnCircuitOpen", holdOnCircuitOpen);
+    }
+
+    /**
+     * Shadow routes only: the share of matching events copied, from 0.0001 to 1, kept in steps of
+     * 0.0001. Raising it keeps every event the lower rate copied and adds more; lowering it keeps a
+     * subset. Left unset, the rate is unchanged (it cannot be cleared). A live route refuses it
+     * (400, {@code errorCode()} {@code SAMPLE_RATE_NOT_ALLOWED}).
+     */
+    public UpdateRouteParams sampleRate(double sampleRate) {
+        return set("sampleRate", sampleRate);
     }
 }

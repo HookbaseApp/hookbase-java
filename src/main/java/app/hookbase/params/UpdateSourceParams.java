@@ -6,7 +6,8 @@ import java.util.List;
  * Body for {@code sources().update()}. Only the fields you set are changed. Set a nullable field
  * ({@code description}, {@code provider}, {@code signingSecret}, {@code verifyToken},
  * {@code rateLimitPerMinute}, the four lists, {@code dedupStrategy}, {@code dedupWindowHours},
- * {@code dedupCustomHeader}, {@code allowedMethods}) to {@code null} to clear it.
+ * {@code dedupCustomHeader}, {@code allowedMethods}, {@code verificationHeader}) to {@code null} to
+ * clear it.
  *
  * <p>The slug cannot be changed. The setters are exactly the fields {@code PATCH /api/sources/:id}
  * accepts; its schema is strict, so an unknown key is a 400.
@@ -91,5 +92,26 @@ public final class UpdateSourceParams extends Params<UpdateSourceParams> {
     /** Pass an empty list to accept any method again. */
     public UpdateSourceParams allowedMethods(List<String> allowedMethods) {
         return set("allowedMethods", allowedMethods);
+    }
+
+    /**
+     * {@code signature}, {@code bearer}, {@code basic} or {@code header}; see
+     * {@link CreateSourceParams#verificationMethod}. Switching to header auth turns
+     * {@code rejectInvalidSignatures} on unless this update sets it, and needs the new credential
+     * as {@code signingSecret} in the same update, except between {@code bearer} and
+     * {@code header}, which share a plain token. Switching back to {@code signature} needs the
+     * provider's signing secret in the same update, where the provider has one to paste.
+     */
+    public UpdateSourceParams verificationMethod(String verificationMethod) {
+        return set("verificationMethod", verificationMethod);
+    }
+
+    /**
+     * The header a {@code header} source reads its token from. Needed when switching to
+     * {@code header} unless the source already has one; {@code null} clears it. Any other method
+     * clears it anyway.
+     */
+    public UpdateSourceParams verificationHeader(String verificationHeader) {
+        return set("verificationHeader", verificationHeader);
     }
 }

@@ -8,6 +8,7 @@ import app.hookbase.params.ListApplicationsParams;
 import app.hookbase.params.ListEndpointsParams;
 import app.hookbase.params.ListEventTypesParams;
 import app.hookbase.params.ListFiltersParams;
+import app.hookbase.params.ListShadowDeliveriesParams;
 import app.hookbase.params.ListSubscriptionsParams;
 import app.hookbase.testing.MockServer;
 import java.util.List;
@@ -69,6 +70,13 @@ class ConvenienceOverloadsTest {
                 req("destinations.export()", h -> h.destinations().export(), "GET", "/api/destinations/export", Map.of()),
                 req("routes.export()", h -> h.routes().export(), "GET", "/api/routes/export", Map.of()),
                 req("routes.export(ids)", h -> h.routes().export(List.of("r1", "r2")), "GET", "/api/routes/export", Map.of("ids", "r1,r2")),
+                // shadow deliveries: one page at the API's default size, or every page 100 at a time
+                req("routes.listShadowDeliveries(id)", h -> h.routes().listShadowDeliveries("rt_1"), "GET", "/api/routes/rt_1/shadow-deliveries", Map.of()),
+                req("routes.listAllShadowDeliveries(id)", h -> h.routes().listAllShadowDeliveries("rt_1").stream().toList(),
+                        "GET", "/api/routes/rt_1/shadow-deliveries", Map.of("limit", "100")),
+                req("routes.listAllShadowDeliveries(id, params)",
+                        h -> h.routes().listAllShadowDeliveries("rt_1", new ListShadowDeliveriesParams().limit(20)).stream().toList(),
+                        "GET", "/api/routes/rt_1/shadow-deliveries", Map.of("limit", "20")),
                 req("events.export()", h -> h.events().export(), "GET", "/api/events/export", Map.of()),
                 req("events.exportCsv()", h -> h.events().exportCsv(), "GET", "/api/events/export", Map.of("format", "csv")),
                 // options-only overloads send no body

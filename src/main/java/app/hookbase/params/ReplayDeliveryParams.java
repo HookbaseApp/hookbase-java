@@ -39,7 +39,9 @@ public final class ReplayDeliveryParams extends Params<ReplayDeliveryParams> {
 
     /**
      * Replay to this destination (id or slug, in the same organization) instead of the original.
-     * {@code null} keeps the original destination.
+     * {@code null} keeps the original destination. It can't be a shadow destination (400,
+     * {@code errorCode()} {@code SHADOW_DESTINATION_NOT_ALLOWED}): a replay sends the stored payload
+     * unscrubbed.
      */
     public ReplayDeliveryParams destinationOverride(String destinationOverride) {
         return setOrUnset("destinationOverride", destinationOverride);
