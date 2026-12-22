@@ -10,7 +10,7 @@ Gradle (Kotlin DSL):
 
 ```kotlin
 dependencies {
-    implementation("app.hookbase:hookbase-java:1.4.0")
+    implementation("app.hookbase:hookbase-java:1.5.0")
 }
 ```
 
@@ -20,7 +20,7 @@ Maven:
 <dependency>
   <groupId>app.hookbase</groupId>
   <artifactId>hookbase-java</artifactId>
-  <version>1.4.0</version>
+  <version>1.5.0</version>
 </dependency>
 ```
 
