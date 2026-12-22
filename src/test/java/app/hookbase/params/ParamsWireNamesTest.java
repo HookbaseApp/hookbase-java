@@ -58,7 +58,7 @@ class ParamsWireNamesTest {
                 of(TestTransformParams.class, "code inputFormat outputFormat payload transformType"),
                 of(ListTransformsParams.class, "page pageSize"),
                 of(CreateFilterParams.class, "conditions description logic name slug"),
-                of(UpdateFilterParams.class, "conditions description logic name"),
+                of(UpdateFilterParams.class, "conditions description isActive logic name"),
                 of(TestFilterParams.class, "conditions logic payload"),
                 of(ListFiltersParams.class, "page pageSize"),
                 // slug is deprecated: the API derives it from the name.
