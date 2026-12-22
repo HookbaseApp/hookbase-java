@@ -21,4 +21,14 @@ public final class UpdateFilterParams extends Params<UpdateFilterParams> {
     public UpdateFilterParams logic(String logic) {
         return set("logic", logic);
     }
+
+    /**
+     * Turn the filter off or back on (a filter is always created on). While it is off, routes that
+     * use it by filter id forward every event that passes their schema, which can mean more
+     * deliveries; inline route conditions are unaffected. {@code true} re-checks the saved
+     * conditions and is a 400 if a saved regex is unsafe: send new {@link #conditions(List)} with it.
+     */
+    public UpdateFilterParams isActive(boolean isActive) {
+        return set("isActive", isActive);
+    }
 }

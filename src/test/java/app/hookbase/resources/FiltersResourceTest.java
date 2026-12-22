@@ -92,6 +92,27 @@ class FiltersResourceTest {
     }
 
     @Test
+    void isActiveReadsAndSends() {
+        server.enqueue(200, "{\"filters\":[" + FILTER.replace("\"isActive\":true", "\"isActive\":false")
+                + "],\"pagination\":{\"total\":1,\"page\":1,\"pageSize\":20}}");
+        assertThat(filters.list().data().getFirst().isActive()).isFalse();
+        server.enqueue(200, "{\"filter\":" + FILTER + "}");
+        assertThat(filters.get("fl_1").isActive()).isTrue();
+
+        server.enqueue(200, "{\"success\":true}");
+        filters.update("fl_1", new UpdateFilterParams().isActive(false));
+        assertThat(server.last().method()).isEqualTo("PATCH");
+        assertThat(server.last().path()).isEqualTo("/api/filters/fl_1");
+        assertThat(server.last().rawBody()).isEqualTo("{\"isActive\":false}");
+
+        server.enqueue(200, "{\"success\":true}");
+        filters.update("fl_1", new UpdateFilterParams().isActive(true)
+                .conditions(List.of(Map.of("field", "type", "operator", "equals", "value", "push"))));
+        assertThat(server.last().body()).isEqualTo(MockServer.json(
+                "{\"isActive\":true,\"conditions\":[{\"field\":\"type\",\"operator\":\"equals\",\"value\":\"push\"}]}"));
+    }
+
+    @Test
     void testReportsEachCondition() {
         server.enqueue(200, "{\"matches\":true,\"results\":[{\"field\":\"type\",\"operator\":\"equals\",\"value\":\"push\","
                 + "\"fieldValue\":\"push\",\"passed\":true}],\"logic\":\"AND\"}");
